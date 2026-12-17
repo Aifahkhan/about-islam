@@ -209,6 +209,9 @@
     .quran-book-page .reciter-control select { color: var(--quran-ink, #293d30); background: var(--quran-paper, #f8f1df); border-color: var(--quran-border, #b7a16e); }
     .quran-page-indicator { color: var(--muted); font-size: 12px; min-width: 100px; text-align: center; }
     .quran-pagination { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 4px 0 14px; }
+    .collection-pagination { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0 4px; }
+    .collection-tools { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 8px; }
+    .collection-tools select, .collection-tools input { flex: 1 1 220px; min-width: 0; }
     .surah-break { display: flex; justify-content: center; align-items: baseline; gap: 10px; padding: 13px 10px; margin: 4px 0 10px; border-block: 1px solid var(--line); }
     .surah-break span { font: 24px "Amiri", serif; }
     .surah-break small { color: var(--muted); font-size: 10px; }
@@ -453,14 +456,47 @@
         </section>
 
         <section class="page-view" id="page-hadith">
-          <div class="page-intro"><h1>Hadith & wisdom</h1><p>Selected teachings with collection references. Read in context and consult trusted scholarship.</p></div>
-          <div class="external-note">Hadith wording and grading may differ between translations and editions. These short excerpts include source references; verify the full text in a trusted edition.</div>
+          <div class="page-intro"><h1>Hadith & wisdom</h1><p>Browse nine Arabic hadith collections with over 62,000 numbered narrations.</p></div>
+          <div class="external-note">Local Arabic text with vowel marks (tashkeel); translations and grading are not included. The collection is adapted under ODbL/DbCL terms. <a class="text-link" href="./data/ATTRIBUTION.md" target="_blank" rel="noopener noreferrer">Data sources & license ↗</a> <a class="text-link" href="https://sunnah.com/" target="_blank" rel="noopener noreferrer">Browse Sunnah.com ↗</a></div>
+          <div class="collection-tools">
+            <select id="hadith-book-select" aria-label="Choose a hadith collection">
+              <option value="bukhari">Sahih al-Bukhari</option>
+              <option value="muslim">Sahih Muslim</option>
+              <option value="abu-dawud">Sunan Abu Dawud</option>
+              <option value="tirmidhi">Jami at-Tirmidhi</option>
+              <option value="nasai">Sunan an-Nasa'i</option>
+              <option value="ibn-majah">Sunan Ibn Majah</option>
+              <option value="muwatta-malik">Muwatta Malik</option>
+              <option value="musnad-ahmad">Musnad Ahmad ibn Hanbal</option>
+              <option value="darimi">Sunan al-Darimi</option>
+            </select>
+            <input id="hadith-search" class="field" type="search" placeholder="Search in this book…" aria-label="Search the selected hadith collection">
+          </div>
+          <div id="hadith-status" class="status" role="status">Choose a collection to load its local Arabic text.</div>
           <div class="cards-list" id="hadith-list"></div>
+          <nav class="collection-pagination" aria-label="Hadith pages">
+            <button type="button" class="mini-button" data-collection="hadith" data-page-step="-1">← Previous</button>
+            <span id="hadith-page-indicator" class="quran-page-indicator" aria-live="polite"></span>
+            <button type="button" class="mini-button" data-collection="hadith" data-page-step="1">Next →</button>
+          </nav>
         </section>
 
         <section class="page-view" id="page-duas">
-          <div class="page-intro"><h1>Duas for every day</h1><p>Meaningful supplications for morning, evening and the moments in between.</p></div>
+          <div class="page-intro"><h1>Duas for every day</h1><p>Browse 267 Arabic and English adhkar from the Hisn al-Muslim collection.</p></div>
+          <div class="external-note">The downloaded source organizes these supplications into 132 categories but does not provide an individual Qur'an or hadith reference for every entry. This is not a 1,000-item collection. <a class="text-link" href="./data/ATTRIBUTION.md" target="_blank" rel="noopener noreferrer">Data sources & license ↗</a></div>
+          <div class="collection-tools">
+            <select id="dua-category-select" aria-label="Filter duas by category">
+              <option value="">All categories</option>
+            </select>
+            <input id="dua-search" class="field" type="search" placeholder="Search duas…" aria-label="Search duas">
+          </div>
+          <div id="dua-status" class="status" role="status"></div>
           <div class="cards-list" id="dua-list"></div>
+          <nav class="collection-pagination" aria-label="Dua pages">
+            <button type="button" class="mini-button" data-collection="dua" data-page-step="-1">← Previous</button>
+            <span id="dua-page-indicator" class="quran-page-indicator" aria-live="polite"></span>
+            <button type="button" class="mini-button" data-collection="dua" data-page-step="1">Next →</button>
+          </nav>
         </section>
 
         <section class="page-view" id="page-listen">
@@ -504,6 +540,7 @@
     <button class="nav-item" data-page="duas"><span class="nav-icon">☼</span>Duas</button>
     <button class="nav-item" data-page="listen"><span class="nav-icon">♫</span>Media</button>
   </nav>
+  <script src="./data/duas.js"></script>
   <script>
     const hadiths = [
       { title: "Actions are judged by intentions", text: "The Prophet ﷺ taught that the reward of deeds depends upon the intentions, and that each person will be rewarded according to what they intended.", source: "Sahih al-Bukhari 1 · Sahih Muslim 1907", tags: "intention sincerity heart" },
@@ -535,6 +572,26 @@
     let surahCatalog = [];
     let currentQuery = "";
     let searchTimer;
+    const collectionPageSize = 10;
+    const duaDatabase = Array.isArray(window.DUA_DATABASE) ? window.DUA_DATABASE : [];
+    const hadithBookNames = {
+      bukhari: "Sahih al-Bukhari",
+      muslim: "Sahih Muslim",
+      "abu-dawud": "Sunan Abu Dawud",
+      tirmidhi: "Jami at-Tirmidhi",
+      nasai: "Sunan an-Nasa'i",
+      "ibn-majah": "Sunan Ibn Majah",
+      "muwatta-malik": "Muwatta Malik",
+      "musnad-ahmad": "Musnad Ahmad ibn Hanbal",
+      darimi: "Sunan al-Darimi"
+    };
+    const hadithBookFiles = {
+      "musnad-ahmad": ["musnad-ahmad-part1.js", "musnad-ahmad-part2.js"]
+    };
+    const hadithLoadPromises = new Map();
+    let duaPage = 1;
+    let hadithPage = 1;
+    let currentHadithBook = "";
 
     function safeText(value) {
       return String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
@@ -543,6 +600,7 @@
       document.querySelectorAll(".page-view").forEach(view => view.classList.toggle("active", view.id === `page-${page}`));
       navButtons.forEach(button => button.classList.toggle("active", button.dataset.page === page));
       if (page === "quran" && surahCatalog.length && !currentMushafPage) loadSurah(Number(surahSelect.value) || 1);
+      if (page === "hadith") loadHadithBook(document.getElementById("hadith-book-select").value);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
     navButtons.forEach(button => button.addEventListener("click", () => navigate(button.dataset.page)));
@@ -615,14 +673,112 @@
       }
     });
 
+    function normalizeCollectionSearch(value) {
+      return String(value ?? "").normalize("NFD").replace(/[\u064B-\u065F\u0670\u0640]/g, "").toLowerCase();
+    }
+    function updateCollectionPagination(collection, count, page) {
+      const pageCount = Math.max(1, Math.ceil(count / collectionPageSize));
+      const boundedPage = Math.max(1, Math.min(page, pageCount));
+      document.querySelectorAll(`[data-collection="${collection}"]`).forEach(button => {
+        button.disabled = (boundedPage === 1 && button.dataset.pageStep === "-1") || (boundedPage === pageCount && button.dataset.pageStep === "1");
+      });
+      document.getElementById(`${collection}-page-indicator`).textContent = `Page ${boundedPage} of ${pageCount}`;
+      return boundedPage;
+    }
+    function renderDuas() {
+      const query = normalizeCollectionSearch(document.getElementById("dua-search").value);
+      const category = document.getElementById("dua-category-select").value;
+      const matches = duaDatabase.filter(item => (!category || item.category === category) && (!query || normalizeCollectionSearch(`${item.category} ${item.categoryArabic} ${item.arabic} ${item.text} ${item.transliteration}`).includes(query)));
+      duaPage = updateCollectionPagination("dua", matches.length, duaPage);
+      const start = (duaPage - 1) * collectionPageSize;
+      document.getElementById("dua-list").innerHTML = matches.slice(start, start + collectionPageSize).map(item => {
+        const repeat = item.count ? ` · Repeat ${safeText(item.count)}` : "";
+        return `<article class="content-card"><h3>${safeText(item.category)}</h3><div class="dua-arabic" lang="ar">${safeText(item.arabic)}</div><p>${safeText(item.text)}</p>${item.transliteration ? `<p><em>${safeText(item.transliteration)}</em></p>` : ""}<span class="source">Hisn al-Muslim · ${safeText(item.categoryArabic)}${repeat}</span></article>`;
+      }).join("") || `<div class="empty-state">No duas match this search.</div>`;
+      document.getElementById("dua-status").textContent = `${matches.length.toLocaleString()} supplications in this view · ${duaDatabase.length.toLocaleString()} downloaded`;
+    }
+    function renderHadithPage() {
+      const entries = window.HADITH_DATABASE?.[currentHadithBook];
+      if (!Array.isArray(entries)) {
+        updateCollectionPagination("hadith", 0, 1);
+        document.getElementById("hadith-list").innerHTML = "";
+        return;
+      }
+      const query = normalizeCollectionSearch(document.getElementById("hadith-search").value);
+      const matches = query ? entries.filter(item => normalizeCollectionSearch(item.text).includes(query)) : entries;
+      hadithPage = updateCollectionPagination("hadith", matches.length, hadithPage);
+      const start = (hadithPage - 1) * collectionPageSize;
+      document.getElementById("hadith-list").innerHTML = matches.slice(start, start + collectionPageSize).map(item => `<article class="content-card"><h3>${safeText(hadithBookNames[currentHadithBook])} · ${safeText(item.number)}</h3><div class="dua-arabic" lang="ar">${safeText(item.text)}</div><span class="source">Vowelized Arabic · Hadith ${safeText(item.number)}</span></article>`).join("") || `<div class="empty-state">No narrations match this search.</div>`;
+      document.getElementById("hadith-status").textContent = `${matches.length.toLocaleString()} of ${entries.length.toLocaleString()} narrations · Arabic with vowel marks`;
+    }
+    async function loadHadithBook(book) {
+      currentHadithBook = book;
+      hadithPage = 1;
+      const status = document.getElementById("hadith-status");
+      const list = document.getElementById("hadith-list");
+      status.classList.remove("error");
+      status.textContent = `Loading ${hadithBookNames[book]}…`;
+      list.innerHTML = "";
+      try {
+        if (!Array.isArray(window.HADITH_DATABASE?.[book])) {
+          let load = hadithLoadPromises.get(book);
+          if (!load) {
+            const files = hadithBookFiles[book] || [`${book}.js`];
+            load = (async () => {
+              for (const file of files) {
+                await new Promise((resolve, reject) => {
+                  const script = document.createElement("script");
+                  script.src = `./data/hadith/${file}`;
+                  script.onload = () => resolve();
+                  script.onerror = () => reject(new Error("The local data file could not be loaded. Open the site from its folder or a local web server and try again."));
+                  document.head.appendChild(script);
+                });
+              }
+            })();
+            hadithLoadPromises.set(book, load);
+          }
+          await load;
+        }
+        if (currentHadithBook !== book) return;
+        if (!Array.isArray(window.HADITH_DATABASE?.[book])) throw new Error("The downloaded collection has an unexpected format.");
+        renderHadithPage();
+      } catch (error) {
+        hadithLoadPromises.delete(book);
+        if (window.HADITH_DATABASE) delete window.HADITH_DATABASE[book];
+        if (currentHadithBook !== book) return;
+        status.classList.add("error");
+        status.textContent = `Couldn't load ${hadithBookNames[book]}: ${error.message}`;
+        list.innerHTML = `<div class="empty-state">Check that the website and its data folder are together, then reload the page.</div>`;
+        updateCollectionPagination("hadith", 0, 1);
+      }
+    }
     function renderCollections() {
-      document.getElementById("hadith-list").innerHTML = hadiths.map(item => `<article class="content-card"><h3>${safeText(item.title)}</h3><p>${safeText(item.text)}</p><span class="source">${safeText(item.source)}</span></article>`).join("");
-      document.getElementById("dua-list").innerHTML = duas.map(item => `<article class="content-card"><h3>${safeText(item.title)}</h3><div class="dua-arabic" lang="ar">${safeText(item.arabic)}</div><p><em>${safeText(item.transliteration)}</em></p><p>${safeText(item.text)}</p><span class="source">${safeText(item.source)}</span></article>`).join("");
+      const categories = [...new Set(duaDatabase.map(item => item.category))].sort((a, b) => a.localeCompare(b));
+      document.getElementById("dua-category-select").innerHTML = `<option value="">All categories (${duaDatabase.length} supplications)</option>${categories.map(category => `<option value="${safeText(category)}">${safeText(category)}</option>`).join("")}`;
+      if (!duaDatabase.length) {
+        const status = document.getElementById("dua-status");
+        status.classList.add("error");
+        status.textContent = "The local dua dataset could not be loaded. Check that data/duas.js is beside this page.";
+      }
+      renderDuas();
       document.getElementById("media-list").innerHTML = media.map(item => `<article class="content-card"><h3>${item.icon} &nbsp;${safeText(item.title)}</h3><p>${safeText(item.description)}</p><div>${item.links.map(link => link.action ? `<button class="text-link" data-go="${safeText(link.action)}">${safeText(link.label)} ↗</button>` : `<a class="text-link" href="${safeText(link.href)}" target="_blank" rel="noopener noreferrer">${safeText(link.label)} ↗</a>`).join("")}</div></article>`).join("");
       document.getElementById("discover-list").innerHTML = resources.map(item => `<article class="content-card"><h3>${item.icon} &nbsp;${safeText(item.title)}</h3><p>${safeText(item.description)}</p><span class="source">${safeText(item.source)}</span><div style="margin-top:8px">${item.action ? `<button class="text-link" data-go="${safeText(item.action)}">Explore ↗</button>` : `<a class="text-link" href="${safeText(item.href)}" target="_blank" rel="noopener noreferrer">Visit source ↗</a>`}</div></article>`).join("");
       document.querySelectorAll("#media-list [data-go], #discover-list [data-go]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.go)));
     }
     renderCollections();
+    document.querySelectorAll("[data-collection][data-page-step]").forEach(button => button.addEventListener("click", () => {
+      if (button.dataset.collection === "dua") {
+        duaPage += Number(button.dataset.pageStep);
+        renderDuas();
+      } else {
+        hadithPage += Number(button.dataset.pageStep);
+        renderHadithPage();
+      }
+    }));
+    document.getElementById("dua-search").addEventListener("input", () => { duaPage = 1; renderDuas(); });
+    document.getElementById("dua-category-select").addEventListener("change", () => { duaPage = 1; renderDuas(); });
+    document.getElementById("hadith-search").addEventListener("input", () => { hadithPage = 1; renderHadithPage(); });
+    document.getElementById("hadith-book-select").addEventListener("change", event => loadHadithBook(event.target.value));
 
     const status = document.getElementById("quran-status");
     const reciterStatus = document.getElementById("reciter-status");
@@ -716,7 +872,7 @@
         : currentMushafPage
           ? `Page ${currentMushafPage} of ${totalMushafPages}`
           : `Page — of ${totalMushafPages}`;
-      document.querySelectorAll("button[data-page-step]").forEach(button => {
+      document.querySelectorAll("#previous-page, #next-page, #quran-reading button[data-page-step]").forEach(button => {
         const step = Number(button.dataset.pageStep);
         button.disabled = loading || !currentMushafPage ||
           (step < 0 && currentMushafPage <= 1) ||
@@ -973,10 +1129,16 @@
       results.innerHTML = "";
       searchStatus.classList.remove("error");
       searchStatus.textContent = "Searching the Qur'an and ABOUT ISLAM library…";
-      const normalized = query.toLowerCase();
+      const normalized = normalizeCollectionSearch(query);
+      const downloadedHadithResults = Object.entries(window.HADITH_DATABASE || {}).flatMap(([book, entries]) => entries
+        .filter(item => normalizeCollectionSearch(item.text).includes(normalized))
+        .slice(0, 5)
+        .map(item => ({ type: "Hadith", title: `${hadithBookNames[book]} · ${item.number}`, text: item.text, source: "Local Arabic hadith collection", action: "hadith" })));
       const localResults = [
-        ...hadiths.filter(item => `${item.title} ${item.text} ${item.source} ${item.tags}`.toLowerCase().includes(normalized)).map(item => ({ type: "Hadith", title: item.title, text: item.text, source: item.source, action: "hadith" })),
-        ...duas.filter(item => `${item.title} ${item.text} ${item.transliteration} ${item.source} ${item.tags}`.toLowerCase().includes(normalized)).map(item => ({ type: "Dua", title: item.title, text: item.text, source: item.source, action: "duas" })),
+        ...hadiths.filter(item => normalizeCollectionSearch(`${item.title} ${item.text} ${item.source} ${item.tags}`).includes(normalized)).map(item => ({ type: "Hadith", title: item.title, text: item.text, source: item.source, action: "hadith" })),
+        ...downloadedHadithResults,
+        ...duas.filter(item => normalizeCollectionSearch(`${item.title} ${item.text} ${item.transliteration} ${item.source} ${item.tags}`).includes(normalized)).map(item => ({ type: "Dua", title: item.title, text: item.text, source: item.source, action: "duas" })),
+        ...duaDatabase.filter(item => normalizeCollectionSearch(`${item.category} ${item.categoryArabic} ${item.arabic} ${item.text} ${item.transliteration}`).includes(normalized)).slice(0, 8).map(item => ({ type: "Dua", title: item.category, text: item.text, source: "Hisn al-Muslim dataset", action: "duas" })),
         ...resources.filter(item => `${item.title} ${item.description} ${item.tags}`.toLowerCase().includes(normalized)).map(item => ({ type: "Explore", title: item.title, text: item.description, source: item.source, action: item.action, href: item.href })),
         ...media.filter(item => `${item.title} ${item.description}`.toLowerCase().includes(normalized)).map(item => ({ type: "Listen & watch", title: item.title, text: item.description, source: "External publishers", action: "listen" }))
       ];
